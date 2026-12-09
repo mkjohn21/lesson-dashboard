@@ -12,7 +12,7 @@ for (let i = 0; i < 40; i++) {
   const open = i % 3 === 0;
   const en = open ? null : new Date(st.getTime() + (60 + Math.floor(rnd() * 300)) * 864e5);
   tenures.push({ id: `t${i}`, properties: { 학생: { relation: [{ id: s }] }, 학원: { select: { name: a } }, 시작일: D(st.toISOString().slice(0, 10)), 종료일: en ? D(en.toISOString().slice(0, 10)) : { date: null } } });
-  pays.push({ id: `p${i}`, properties: { '학생 이름': { relation: [{ id: s }] }, '학원 이름': { select: { name: a } }, 주당시간: { number: 1 + (i % 3) * 0.5 }, '급여 적용상태': { status: { name: open ? '진행 중' : '종료' } } } });
+  pays.push({ id: `p${i}`, properties: { '학생 이름': { relation: [{ id: s }] }, '학원 이름': { select: { name: a } }, '1회 시간': { number: 1 + (i % 3) * 0.5 }, '급여 적용상태': { status: { name: open ? '진행 중' : '종료' } } } });
   const end = en || new Date(Date.UTC(2026, 11, 20));
   for (let d = new Date(st); d <= end; d = new Date(d.getTime() + 7 * 864e5)) {
     const tag = rnd() < 0.08 ? [{ name: '당결' }] : [];
@@ -21,7 +21,7 @@ for (let i = 0; i < 40; i++) {
   }
 }
 const data = { [ids.t]: tenures, [ids.l]: lessons, [ids.p]: pays };
-const props = { [ids.t]: ['학생', '학원', '시작일', '종료일'], [ids.l]: ['학생 이름', '연결 정보', '수업일', '특이사항'], [ids.p]: ['학생 이름', '학원 이름', '주당시간', '급여 적용상태'] };
+const props = { [ids.t]: ['학생', '학원', '시작일', '종료일'], [ids.l]: ['학생 이름', '연결 정보', '수업일', '특이사항'], [ids.p]: ['학생 이름', '학원 이름', '1회 시간', '급여 적용상태'] };
 http.createServer((req, res) => {
   const m = req.url.match(/data_sources\/([^/?]+)(\/query)?/);
   if (!m || !data[m[1]]) { res.writeHead(404); return res.end('{}'); }
