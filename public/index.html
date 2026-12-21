@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>수강 현황</title>
+<link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
 <style>
 .sd { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); max-width: 72rem; margin-inline: auto; }
-.sd h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.sd h1 { font-family: var(--font-anthropic-sans); font-weight: 700; letter-spacing: -0.01em; font-size: var(--cds-font-size-title); margin: 0; }
 .sd .sd-sub { margin: 4px 0 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-body); }
 .sd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--cds-gap-md); }
-.sd-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.sd-card { background: transparent; border: 0; border-top: 1px solid var(--color-border-line); padding: var(--cds-gap-md) 0 0; min-width: 0; }
 .sd-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
 .sd-sec > summary { cursor: pointer; list-style: none; user-select: none; display: flex; align-items: center; gap: 6px; }
 .sd-sec > summary::-webkit-details-marker { display: none; }
@@ -15,16 +16,16 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .sd-note { margin: 2px 0 var(--cds-gap-md); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .sd-lab { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-.sd .sd-big { display: block; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.25rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sd .sd-big { display: block; font-family: var(--font-anthropic-sans); font-weight: 700; letter-spacing: -0.01em; font-size: 2.25rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .sd-unit { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); margin-left: 4px; }
 .sd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--cds-gap-md); }
 .sd-chart { position: relative; min-height: 260px; }
 .sd-chart svg { display: block; width: 100%; height: auto; }
 .sd-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-.sd-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.sd-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .sd-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; }
 .sd-tip .t { color: var(--cds-text-secondary); }
-.sd-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.sd-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 .sd table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .sd th, .sd td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--color-border-line); font-size: var(--cds-font-size-body); }
 .sd th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-caption); }
@@ -33,17 +34,16 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 .sd-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; margin-top: 10px; }
 .sd-seg button { font: inherit; font-size: var(--cds-font-size-caption); padding: 5px 14px; border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
-.sd-seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-panel); }
+.sd-seg button[aria-pressed="true"] { background: var(--color-fg); color: #ffffff; }
 
-:root { color-scheme: light dark;
-  --color-fg:#1f1d1a; --color-fg-muted:#6b665e; --color-panel:#ffffff; --color-bg:#f5f3ee; --color-border-line:#e4dfd5;
-  --cds-gap-lg:20px; --cds-gap-md:12px; --cds-radius:10px; --cds-pad-lg:20px; --cds-pad-sm:10px; --cds-pad-xs:6px;
-  --cds-font-size-title:2rem; --cds-font-size-heading:1.05rem; --cds-font-size-body:0.9rem; --cds-font-size-caption:0.78rem; --cds-font-weight-medium:600;
-  --cds-chart-grid:#e9e5dc; --cds-surface-popover:#ffffff; --cds-border:#d8d2c6; --cds-shadow-popover:0 4px 14px rgba(0,0,0,.12); --cds-text-secondary:#6b665e;
-  --font-anthropic-sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; --font-anthropic-serif:"Noto Serif KR",Georgia,serif; }
-@media (prefers-color-scheme: dark) { :root { --color-fg:#f1eee8; --color-fg-muted:#a39d92; --color-panel:#26241f; --color-bg:#1b1a17; --color-border-line:#3a372f; --cds-chart-grid:#33302a; --cds-surface-popover:#2f2c26; --cds-border:#4a463d; --cds-text-secondary:#a39d92; --cds-shadow-popover:0 4px 14px rgba(0,0,0,.5); } }
+:root { color-scheme: light;
+  --color-fg:#191919; --color-fg-muted:#6b6b6b; --color-panel:#ffffff; --color-bg:#ffffff; --color-border-line:#ececec; --color-soft:#f6f6f7;
+  --cds-gap-lg:24px; --cds-gap-md:16px; --cds-radius:8px; --cds-pad-lg:0px; --cds-pad-sm:10px; --cds-pad-xs:6px;
+  --cds-font-size-title:1.5rem; --cds-font-size-heading:1rem; --cds-font-size-body:0.875rem; --cds-font-size-caption:0.75rem; --cds-font-weight-medium:600;
+  --cds-chart-grid:#f1f1f1; --cds-surface-popover:#ffffff; --cds-border:#e3e3e3; --cds-shadow-popover:0 4px 16px rgba(0,0,0,.08); --cds-text-secondary:#6b6b6b;
+  --font-anthropic-sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; --font-anthropic-serif:var(--font-anthropic-sans); }
 html, body { margin:0; background:var(--color-bg); color:var(--color-fg); }
-body { padding:24px 16px 48px; }
+body { padding:24px 16px 48px; font-family: var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
 .sd-status { color:var(--color-fg-muted); font-size:var(--cds-font-size-caption); margin-top:6px; }
 .sd-status a { color:inherit; }
 .sd-err { color:#c0392b; }
@@ -51,11 +51,13 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 
 .sd-tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--cds-gap-sm, 8px); }
-.sd-tiles .sd-card { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.sd-tiles .sd-card { border-top: 0; background: var(--color-soft); border-radius: var(--cds-radius); display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; }
 .sd-tiles .sd-lab { white-space: nowrap; }
 .sd .sd-tiles .sd-big { font-size: 1.35rem; line-height: 1.2; white-space: nowrap; }
 .sd-tiles .sd-unit { font-size: var(--cds-font-size-caption); margin-left: 2px; }
-.sd-tiles .sd-card { flex-wrap: wrap; row-gap: 2px; }
+.sd-tiles .sd-card { flex-wrap: wrap; row-gap: 2px; padding: 10px 14px; }
+.sd-tiles .sd-lab { color: var(--color-fg-muted); }
+.sd-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
 .sd-flip { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .sd-flip:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
 .sd-m .sd-va, .sd-a .sd-vm { display: none; }
@@ -125,7 +127,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 (function () {
   const fmt = d3.format(',.1~f');
   const cur = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
-  const ACAD = [['gangnam', '아베크 강남', '#8b5cf6'], ['jamsil', '아베크 잠실', '#2f80ed'], ['bundang', '아베크 분당', '#e6b800'], ['jtone', '제이톤', '#f2780c'], ['wemusic', '위뮤직', '#2eaa5e'], ['personal', '개인레슨', '#e8589c']];
+  const ACAD = [['gangnam', '아베크 강남', '#7c3aed'], ['jamsil', '아베크 잠실', '#2563eb'], ['bundang', '아베크 분당', '#ca8a04'], ['jtone', '제이톤', '#ea580c'], ['wemusic', '위뮤직', '#16a34a'], ['personal', '개인레슨', '#db2777']];
   const SERIES = [['total', '합계', 'var(--color-fg)']].concat(ACAD);
   let DATA = null;
   const $ = (id) => document.querySelector('[data-draw="' + id + '"]');
@@ -160,8 +162,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       const col = (ACAD.find((x) => x[1] === r.academy) || [])[2];
       const p = pg.find((x) => x.academy === r.academy);
       const tr = document.createElement('tr');
-      [r.academy, fmt(r.students), p ? fmt(p.week_hours) : '–', p ? fmt(p.month_hours) : '–'].forEach((t, i) => { const td = document.createElement('td'); td.textContent = t; if (i) td.style.textAlign = 'right'; tr.append(td); });
-      if (col) tr.style.color = col;
+      [r.academy, fmt(r.students), p ? fmt(p.week_hours) : '–', p ? fmt(p.month_hours) : '–'].forEach((t, i) => { const td = document.createElement('td'); if (i === 0 && col) { const d = document.createElement('i'); d.className = 'sd-dot'; d.style.background = col; td.append(d); } td.append(document.createTextNode(t)); if (i) td.style.textAlign = 'right'; tr.append(td); });
       if (r.academy === '전체') tr.style.fontWeight = '600';
       tb.append(tr);
     });
@@ -372,7 +373,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
           d += k === 0 ? `M${xl},${yy}` : `L${xl},${yy}`;
           d += `L${xr},${yy}`;
         });
-        gl.append('path').attr('d', d).attr('fill', 'none').attr('stroke', s[2]).attr('stroke-width', 1.8).attr('stroke-opacity', 0.95).attr('stroke-linejoin', 'miter');
+        gl.append('path').attr('d', d).attr('fill', 'none').attr('stroke', s[2]).attr('stroke-width', s[0] === 'total' ? 2.4 : 1.5).attr('stroke-opacity', 0.95).attr('stroke-linejoin', 'miter');
       });
     }
     SERIES.filter((s) => !off.has(s[0])).sort(byZ).forEach((s) => {
@@ -385,7 +386,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       const fut = opt.future ? pts.filter((p) => p[2] >= opt.future) : [];
       const bridge = fut.length && past.length ? [past[past.length - 1]].concat(fut) : fut;
       const swap = opt.weekly && avgOn;
-      const st = { fill: 'none', stroke: col, 'stroke-width': 1.8, 'stroke-opacity': swap ? 0.18 : 1, 'stroke-linejoin': 'round' };
+      const st = { fill: 'none', stroke: col, 'stroke-width': isT ? 2.4 : 1.5, 'stroke-opacity': swap ? 0.18 : 1, 'stroke-linejoin': 'round' };
       if (past.length) gl.append('path').attr('d', seg(past)).each(function () { Object.entries(st).forEach(([k, v]) => this.setAttribute(k, v)); });
       if (bridge.length > 1) gl.append('path').attr('d', seg(bridge)).attr('stroke-dasharray', '5 4').each(function () { Object.entries(st).forEach(([k, v]) => this.setAttribute(k, v)); });
     });

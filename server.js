@@ -69,6 +69,9 @@ http
       if (url.pathname === '/ping') return send(res, 200, 'ok');
       // d3는 공개 라이브러리라 키 없이 내려준다(임베드에서 쿠키 없이도 화면이 뜨도록).
       if (url.pathname === '/d3.min.js') return file(res, path.join(__dirname, 'node_modules', 'd3', 'dist', 'd3.min.js'), 'application/javascript');
+      // Pretendard 글꼴(공개 글꼴, OFL)도 키 없이 내려준다. 정해진 파일 이름만 허용.
+      const fm = url.pathname.match(/^\/fonts\/(pretendardvariable-dynamic-subset\.css|woff2-dynamic-subset\/PretendardVariable\.subset\.\d+\.woff2)$/);
+      if (fm) return file(res, path.join(__dirname, 'node_modules', 'pretendard', 'dist', 'web', 'variable', fm[1]), fm[1].endsWith('.css') ? 'text/css; charset=utf-8' : 'font/woff2');
 
       const cookies = Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
       const given = url.searchParams.get('key') || req.headers['x-dashboard-key'];
