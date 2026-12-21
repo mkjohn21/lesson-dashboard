@@ -368,13 +368,13 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
           if (g && g.mo === mo) { g.b = i; g.sum += +all[i][key] || 0; g.n += 1; }
           else groups.push({ mo, a: i, b: i, sum: +all[i][key] || 0, n: 1 });
         }
-        let d = '';
-        groups.forEach((g, k) => {
-          const yy = y(g.sum / g.n), xl = xc(g.a) - stepW / 2, xr = xc(g.b) + stepW / 2;
-          d += k === 0 ? `M${xl},${yy}` : `L${xl},${yy}`;
-          d += `L${xr},${yy}`;
-        });
-        gl.append('path').attr('d', d).attr('fill', 'none').attr('stroke', s[2]).attr('stroke-width', s[0] === 'total' ? 2.4 : 1.5).attr('stroke-opacity', 0.95).attr('stroke-linejoin', 'miter');
+        // 달마다 가운데 점에 평균값을 두고 다른 선과 같은 곡선으로 잇는다(양 끝은 첫 주·마지막 주 가장자리까지).
+        const pts = groups.map((g) => [(xc(g.a) + xc(g.b)) / 2, y(g.sum / g.n)]);
+        const first = groups[0], last = groups[groups.length - 1];
+        pts.unshift([xc(first.a) - stepW / 2, y(first.sum / first.n)]);
+        pts.push([xc(last.b) + stepW / 2, y(last.sum / last.n)]);
+        const d = d3.line().curve(d3.curveMonotoneX)(pts);
+        gl.append('path').attr('d', d).attr('fill', 'none').attr('stroke', s[2]).attr('stroke-width', s[0] === 'total' ? 2.4 : 1.5).attr('stroke-opacity', 0.95).attr('stroke-linejoin', 'round');
       });
     }
     SERIES.filter((s) => !off.has(s[0])).sort(byZ).forEach((s) => {
