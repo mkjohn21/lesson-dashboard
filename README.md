@@ -5,6 +5,7 @@
 ## 구조
 - `server.js` HTTP 서버, 키 인증, 메모리 캐시(기본 10분)
 - `lib/notion.js` 노션 API 호출(페이지네이션·재시도), `lib/load.js` 세 DB 읽기, `lib/compute.js` 지표 계산
+- `lib/snapshot.js` 마지막 집계 결과를 Cloud Storage 파일 하나에 덮어써 보관(서버가 꺼졌다 켜져도 지난 화면을 바로 표시)
 - `public/index.html` 화면(d3, 월/주 전환, 확대·이동)
 
 ## 계산 규칙
@@ -14,7 +15,7 @@
 - 진행 중 표: 열린 기수 학생의 '진행 중' 급여정보 '1회 시간'(이전 이름 주당시간) 합, 월=×4.
 
 ## 환경 변수
-`NOTION_TOKEN`(필수), `DASHBOARD_KEY`(필수, 16자 이상), `CACHE_TTL_SECONDS`, `DS_TENURE`/`DS_LESSON`/`DS_PAY`(선택).
+`NOTION_TOKEN`(필수), `DASHBOARD_KEY`(필수, 16자 이상), `CACHE_TTL_SECONDS`, `SNAPSHOT_BUCKET`(비우면 보관하지 않음), `DS_TENURE`/`DS_LESSON`/`DS_PAY`(선택).
 
 ## 열기
 `https://<서비스 주소>/?key=<DASHBOARD_KEY>` 로 한 번 열면 쿠키에 저장되고 주소에서 키가 지워집니다.
@@ -34,4 +35,4 @@ Cloud Run 서비스 계정에 Secret Manager 접근자(`roles/secretmanager.secr
 `cloudbuild.yaml`을 쓰면 GitHub 푸시 때마다 자동 배포됩니다.
 
 ## 로컬 확인
-`npm test`(계산 규칙 검증). 가짜 노션으로 화면 확인: `node test/fake-notion.js` 후 `NOTION_BASE=http://127.0.0.1:9099 NOTION_TOKEN=x DASHBOARD_KEY=local-test-key-123456 node server.js`.
+`npm test`(계산 규칙·보관 기능 검증). 가짜 노션으로 화면 확인: `node test/fake-notion.js` 후 `NOTION_BASE=http://127.0.0.1:9099 NOTION_TOKEN=x DASHBOARD_KEY=local-test-key-123456 node server.js`.

@@ -5,11 +5,11 @@ const path = require('path');
 const crypto = require('crypto');
 const { load } = require('./lib/load');
 const { compute } = require('./lib/compute');
+const snapshot = require('./lib/snapshot');
 
 const PORT = Number(process.env.PORT) || 8080;
 const KEY = process.env.DASHBOARD_KEY;
 const TTL = (Number(process.env.CACHE_TTL_SECONDS) || 600) * 1000;
-const MAX_STALE = (Number(process.env.MAX_STALE_SECONDS) || 6 * 3600) * 1000; // 이보다 오래되면 기다렸다가 새로 읽는다
 if (!KEY || KEY.length < 16) {
   console.error('DASHBOARD_KEY 환경 변수(16자 이상)가 필요합니다.');
   process.exit(1);
@@ -23,7 +23,7 @@ const same = (a, b) => {
 };
 
 // ---- 캐시(stale-while-revalidate): TTL 안에서는 메모리 결과를 쓰고, 지나면 저장분을 바로 보여 주면서
-// 뒤에서 새로 읽는다. 아주 오래됐거나(MAX_STALE) 저장분이 없으면 새로 읽을 때까지 기다린다. 동시 요청은 하나로 합친다.
+// 뒤에서 새로 읽는다(화면이 이어서 최신 값을 받아 바꾼다). 저장분이 없을 때만 새로 읽을 때까지 기다린다. 동시 요청은 하나로 합친다.
 let cache = null; // { data, at }
 let inflight = null;
 function refresh() {
@@ -33,24 +33,28 @@ function refresh() {
       const data = compute(await load());
       cache = { data, at: Date.now() };
       console.log(`refreshed in ${Date.now() - t0}ms`);
+      await snapshot.write(cache); // 응답 뒤에는 CPU가 멈출 수 있어 저장까지 마치고 응답한다
       return cache;
     })().finally(() => { inflight = null; });
   }
   return inflight;
 }
+// 서버가 막 켜져 메모리가 비었으면 저장해 둔 지난 결과를 먼저 쓴다. 한 번만 읽는다.
+let restored = null;
+const restore = () => (restored = restored || snapshot.read().then((s) => { if (s && !cache) cache = s; }));
 async function getData(force) {
+  if (!cache && !force) await restore();
   if (cache && !force) {
     const age = Date.now() - cache.at;
     if (age < TTL) return { ...cache, stale: false };
-    if (age < MAX_STALE) {
-      refresh().catch((e) => console.error('background refresh failed:', e.message));
-      return { ...cache, stale: false, refreshing: true };
-    }
+    refresh().catch((e) => console.error('background refresh failed:', e.message));
+    return { ...cache, stale: false, refreshing: true };
   }
   try {
     return { ...(await refresh()), stale: false };
   } catch (e) {
     console.error(e.message);
+    if (!cache) await restore();
     if (cache) return { ...cache, stale: true, error: e.message };
     throw e;
   }
@@ -110,5 +114,6 @@ http
   })
   .listen(PORT, () => {
     console.log(`listening on ${PORT}`);
-    refresh().catch((e) => console.error('warm-up failed:', e.message)); // 인스턴스가 켜지면 바로 데이터를 읽어 둔다
+    restore(); // 저장해 둔 지난 결과를 먼저 불러오고
+    refresh().catch((e) => console.error('warm-up failed:', e.message)); // 동시에 노션에서 최신 데이터를 읽는다
   });
