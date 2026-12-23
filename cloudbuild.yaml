@@ -3,6 +3,7 @@
 substitutions:
   _REGION: asia-northeast3
   _SERVICE: lesson-dashboard
+  _SNAPSHOT_BUCKET: lesson-dashboard-cache-389524302541 # 마지막 집계 결과 보관(비공개)
 steps:
   - name: gcr.io/cloud-builders/docker
     args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/${_SERVICE}:$COMMIT_SHA', '.']
@@ -19,6 +20,7 @@ steps:
       - --allow-unauthenticated
       - --max-instances=2
       - --memory=512Mi
+      - --update-env-vars=SNAPSHOT_BUCKET=${_SNAPSHOT_BUCKET}
       - --set-secrets=NOTION_TOKEN=NOTION_TOKEN:latest,DASHBOARD_KEY=DASHBOARD_KEY:latest
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/${_SERVICE}:$COMMIT_SHA
