@@ -43,7 +43,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   --cds-chart-grid:#f1f1f1; --cds-surface-popover:#ffffff; --cds-border:#e3e3e3; --cds-shadow-popover:0 4px 16px rgba(0,0,0,.08); --cds-text-secondary:#6b6b6b;
   --font-anthropic-sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; --font-anthropic-serif:var(--font-anthropic-sans); }
 html, body { margin:0; background:var(--color-bg); color:var(--color-fg); }
-body { padding:24px 16px 48px; font-family: var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
+body { padding:24px 16px 24px; font-family: var(--font-anthropic-sans); -webkit-font-smoothing: antialiased; }
 .sd-status { color:var(--color-fg-muted); font-size:var(--cds-font-size-caption); margin-top:6px; }
 .sd-status a { color:inherit; }
 .sd-err { color:#c0392b; }
@@ -61,15 +61,17 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 .sd-flip { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .sd-flip:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
 .sd-m .sd-va, .sd-a .sd-vm { display: none; }
+.sd[data-view="s"] > .sd-card, .sd:not([data-view="s"]) > .sd-tiles, .sd:not([data-view="s"]) > .sd-grid { display: none; }
 @media (max-width: 560px) { .sd-tiles { grid-template-columns: 1fr; } }
 </style>
 </head><body>
-<div class="sd">
+<div class="sd" data-view="m">
   <header>
     <h1>수강 현황</h1>
-    <div class="sd-seg" role="group" aria-label="집계 단위">
+    <div class="sd-seg" role="group" aria-label="화면 선택">
       <button type="button" data-mode="m" aria-pressed="true">월별</button>
       <button type="button" data-mode="w" aria-pressed="false">주별</button>
+      <button type="button" data-mode="s" aria-pressed="false">요약</button>
     </div>
     <p class="sd-sub">노션의 수강 기수와 수업기록을 읽어 보여 줍니다.</p>
     <p class="sd-status" id="status">불러오는 중…</p>
@@ -439,6 +441,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   const nextWeek = () => { const d = new Date(curWeek() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };
 
   function drawCharts() {
+    if (mode === 's') return; // 요약 화면에서는 그래프가 숨겨져 있어 너비를 잴 수 없다. 월별·주별로 돌아오면 그린다.
     const hc = $('chart_headcount'), hr = $('chart_hours');
     if (mode === 'w') {
       const past = weekRows(DATA.headcount.weekly, [], false);
@@ -455,6 +458,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   document.querySelectorAll('.sd-seg button').forEach((bt) => {
     bt.addEventListener('click', () => {
       mode = bt.dataset.mode;
+      document.querySelector('.sd').dataset.view = mode;
       document.querySelectorAll('.sd-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === bt)));
       document.querySelectorAll('.sd-chart').forEach((c) => { c._z = null; });
       if (DATA) drawCharts();
