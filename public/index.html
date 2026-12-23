@@ -204,33 +204,26 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     return { svg, tip };
   }
 
-  function axes(svg, x, y, m, w, h, months) {
-    y.ticks(4).forEach((t) => {
-      svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(t)).attr('y2', y(t)).attr('stroke', 'var(--cds-chart-grid)').attr('stroke-width', 1);
-    });
+  // 세로 눈금은 고정, 가로 날짜는 그래프와 함께 밀리는 층(layer)에 그린다.
+  const M = { t: 10, r: 12, b: 30, l: 38 }, H = 300;
+  function yAxis(svg, y, w) {
     const ya = svg.append('g').attr('class', 'sd-axis');
-    y.ticks(4).forEach((t) => ya.append('text').attr('x', m.l - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(fmt(t)));
-    const step = Math.max(1, Math.ceil(months.length / Math.max(2, Math.floor((w - m.l - m.r) / 44))));
-    const xa = svg.append('g').attr('class', 'sd-axis');
-    months.forEach((mo, i) => {
-      if (i % step === 0) xa.append('text').attr('x', x(mo) + x.bandwidth() / 2).attr('y', h - 8).attr('text-anchor', 'middle').text(lbl(mo));
+    y.ticks(4).forEach((t) => {
+      svg.append('line').attr('x1', M.l).attr('x2', w - M.r).attr('y1', y(t)).attr('y2', y(t)).attr('stroke', 'var(--cds-chart-grid)').attr('stroke-width', 1);
+      ya.append('text').attr('x', M.l - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(fmt(t));
     });
   }
-
-  function hover(el, svg, tip, x, m, h, months, content) {
-    months.forEach((mo) => {
-      svg.append('rect').attr('x', x(mo) - x.step() * x.paddingInner() / 2).attr('y', m.t).attr('width', x.step()).attr('height', h - m.t - m.b)
-        .attr('fill', 'transparent')
-        .on('mousemove', (ev) => {
-          tip.replaceChildren(...content(mo));
-          tip.hidden = false;
-          const box = el.getBoundingClientRect();
-          const left = ev.clientX - box.left + 12;
-          tip.style.left = Math.max(0, Math.min(left, box.width - tip.offsetWidth)) + 'px';
-          tip.style.top = Math.max(0, ev.clientY - box.top - 40) + 'px';
-        })
-        .on('mouseleave', () => { tip.hidden = true; });
+  function xAxis(layer, all, stepW, weekly) { // 날짜 글자와 그 위치를 돌려준다
+    const min = (weekly ? 52 : 44) / stepW;
+    const step = (weekly ? [1, 2, 4, 8, 13, 26, 52] : [1, 2, 3, 4, 6, 12]).find((k) => k >= min) || Math.ceil(min);
+    const xa = layer.append('g').attr('class', 'sd-axis');
+    const out = [];
+    all.forEach((r, i) => {
+      if (i % step) return;
+      const x = (i + 0.5) * stepW;
+      out.push({ x, o: 1, node: xa.append('text').attr('x', x).attr('y', H - 8).attr('text-anchor', 'middle').text(lbl(r.month)).node() });
     });
+    return out;
   }
 
   const line = (cls, text, color) => {
@@ -259,31 +252,86 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   const byZ = (p, q) => ZORD.indexOf(p[0]) - ZORD.indexOf(q[0]);
   const off = new Set();
   let avgOn = false;
+
+  // ---- 두 그래프가 함께 쓰는 보기 상태
+  // Z: 보이는 구간(s = 왼쪽 끝 위치, len = 보이는 칸 수, 둘 다 소수 가능), hov: 커서 위치(그래프 안 좌표)
+  let Z = null, hov = null;
+  const charts = () => [$('chart_headcount'), $('chart_hours')].filter((el) => el._ctx);
+  const stepOf = (el) => (el._w - M.l - M.r) / Z.len;
+  let raf = 0, full = false;
+  function redraw(all) { // all=true: 확대·축소처럼 모양이 바뀔 때 새로 그림, 아니면 그려 둔 층을 옆으로 밀기만 함
+    full = full || !!all;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (Z) {
+        if (full) charts().forEach((el) => lineChart(el, el._ctx.all, el._ctx.opt));
+        else charts().forEach(shift);
+        showHover();
+      }
+      full = false;
+    });
+  }
+  function shift(el) {
+    const dx = M.l - Z.s * stepOf(el);
+    el._layer.attr('transform', `translate(${dx},0)`);
+    // 양 끝에서 잘린 날짜 조각이 남지 않도록 가장자리에서 서서히 흐려지게 한다.
+    el._ticks.forEach((t) => {
+      const x = t.x + dx;
+      const o = Math.max(0, Math.min(1, (x - M.l + 14) / 14, (el._w - 10 - x) / 14));
+      if (o !== t.o) { t.o = o; t.node.style.opacity = o; }
+    });
+  }
+
+  // 커서를 댄 그래프와 다른 그래프의 같은 좌표에 카드와 세로선을 함께 띄운다.
+  function showHover() {
+    const els = charts();
+    const shown = els.filter((el) => {
+      const i = hov ? Math.floor(Z.s + (hov.x - M.l) / stepOf(el)) : -1;
+      const r = el._ctx.all[i];
+      el._tip.hidden = !r;
+      el._guide.attr('visibility', r ? 'visible' : 'hidden');
+      if (!r) { el._hi = null; return false; }
+      if (el._hi !== i) {
+        el._hi = i;
+        el._tip.replaceChildren(...el._content(r));
+        el._guide.attr('x1', (i + 0.5) * stepOf(el)).attr('x2', (i + 0.5) * stepOf(el));
+      }
+      return true;
+    });
+    if (!shown.length) return;
+    const wide = Math.max(...shown.map((el) => el._tip.offsetWidth));
+    shown.forEach((el) => {
+      el._tip.style.left = Math.max(0, Math.min(hov.x + 12, el._w - wide)) + 'px';
+      el._tip.style.top = Math.max(0, hov.y - 40) + 'px';
+    });
+  }
+
   function setupZoom(el) {
     if (el._zoomed) return;
     el._zoomed = true;
     const MIN = 6;
     const apply = (z) => {
-      const n = z.n;
-      z.len = Math.max(Math.min(MIN, n), Math.min(n, z.len));
-      z.s = Math.max(0, Math.min(z.s, n - z.len));
-      z.i0 = Math.round(z.s);
-      z.i1 = Math.min(n - 1, z.i0 + Math.round(z.len) - 1);
+      z.len = Math.max(Math.min(MIN, z.n), Math.min(z.n, z.len));
+      z.s = Math.max(0, Math.min(z.s, z.n - z.len));
     };
-    let raf = 0;
-    const redraw = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; if (el._ctx) lineChart(el, el._ctx.all, el._ctx.opt); });
-    };
+    el.addEventListener('mousemove', (ev) => {
+      const r = el.getBoundingClientRect();
+      const x = ev.clientX - r.left, y = ev.clientY - r.top;
+      hov = x >= M.l && x <= el._w - M.r && y >= M.t && y <= H - M.b ? { x, y } : null;
+      redraw();
+    });
+    el.addEventListener('mouseleave', () => { hov = null; redraw(); });
     const zoomTo = (len, frac) => {
-      const z = el._z;
+      const z = Z;
       const c = z.s + frac * z.len;
       z.len = len;
-      z.s = c - frac * len;
       apply(z);
-      redraw();
+      z.s = c - frac * z.len;
+      apply(z);
+      redraw(true);
     };
-    const panBy = (months) => { const z = el._z; z.s += months; apply(z); redraw(); };
+    const panBy = (months) => { Z.s += months; apply(Z); redraw(); };
     const plotW = () => Math.max(1, el.getBoundingClientRect().width - 50);
     const fracOf = (cx) => {
       const r = el.getBoundingClientRect();
@@ -291,8 +339,8 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     };
     let axis = null, axisTimer = 0;
     el.addEventListener('wheel', (ev) => {
-      if (!el._z) return;
-      const z = el._z;
+      if (!Z) return;
+      const z = Z;
       if (ev.ctrlKey) {
         ev.preventDefault();
         zoomTo(z.len * Math.exp(Math.max(-30, Math.min(30, ev.deltaY)) * 0.012), fracOf(ev.clientX));
@@ -311,7 +359,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     let pinch = null, dragPrev = null;
     const startPinch = () => {
       const v = [...ptrs.values()];
-      pinch = { span: Math.max(20, Math.abs(v[0] - v[1])), len: el._z.len, s: el._z.s, mid: (v[0] + v[1]) / 2 };
+      pinch = { span: Math.max(20, Math.abs(v[0] - v[1])), len: Z.len, s: Z.s, mid: (v[0] + v[1]) / 2 };
       pinch.frac = fracOf(pinch.mid);
       pinch.center = pinch.s + pinch.frac * pinch.len;
     };
@@ -323,9 +371,10 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       else { pinch = null; dragPrev = ev.clientX; }
     });
     el.addEventListener('pointermove', (ev) => {
-      if (!ptrs.has(ev.pointerId) || !el._z) return;
+      if (!ptrs.has(ev.pointerId) || !Z) return;
+      if (ev.pointerType === 'touch') hov = null;
       ptrs.set(ev.pointerId, ev.clientX);
-      const z = el._z;
+      const z = Z;
       if (ptrs.size >= 2 && pinch) {
         const v = [...ptrs.values()];
         const span = Math.max(20, Math.abs(v[0] - v[1]));
@@ -334,7 +383,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
         z.len = len;
         z.s = pinch.center - pinch.frac * len - ((mid - pinch.mid) / plotW()) * len;
         apply(z);
-        redraw();
+        redraw(true);
       } else if (ptrs.size === 1 && dragPrev != null && z.len < z.n) {
         const dx = ev.clientX - dragPrev;
         dragPrev = ev.clientX;
@@ -352,33 +401,24 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 
   function lineChart(el, all, opt) {
     el._ctx = { all, opt };
-    if (!el._z || el._z.n !== all.length) {
-      el._z = { s: 0, len: all.length, i0: 0, i1: all.length - 1, n: all.length };
-      if (opt.initial && all.length > opt.initial) {
-        const z = el._z;
-        z.s = all.length - opt.initial; z.len = opt.initial; z.i0 = Math.round(z.s); z.i1 = all.length - 1;
-      }
-    }
-    const zoomedIn = el._z.i1 - el._z.i0 + 1 < all.length;
-    const rows = all.slice(el._z.i0, el._z.i1 + 1);
     el.style.touchAction = 'pan-y';
     setupZoom(el);
-    const w = Math.max(300, el.clientWidth), hh = 300, m = { t: 10, r: 12, b: 30, l: 38 };
-    const { svg, tip } = frame(el, w, hh);
-    const months = rows.map((r) => r.month);
-    const off0 = Math.max(0, el._z.i0 - 1);
-    const ext = all.slice(off0, Math.min(all.length, el._z.i1 + 2));
-    const stepW = (w - m.l - m.r) / (rows.length - 0.1);
-    const startX = m.l - (el._z.i0 > 0 ? stepW : 0);
-    const x = d3.scaleBand(ext.map((r) => r.month), [startX, startX + stepW * (ext.length - 0.1)]).paddingInner(0.1).paddingOuter(0);
-    const ymax = d3.max(ext, (r) => d3.max(SERIES.filter((s) => !off.has(s[0])), (s) => +r[s[0]] || 0)) || 1;
-    const y = d3.scaleLinear([0, ymax], [hh - m.b, m.t]).nice();
-    axes(svg, x, y, m, w, hh, months);
+    const w = el._w = Math.max(300, el.clientWidth);
+    const { svg, tip } = frame(el, w, H);
+    const stepW = stepOf(el);
+    // 세로 눈금은 전체 기간의 최댓값으로 고정해, 옆으로 움직여도 높이가 출렁이지 않게 한다.
+    const ymax = d3.max(all, (r) => d3.max(SERIES.filter((s) => !off.has(s[0])), (s) => +r[s[0]] || 0)) || 1;
+    const y = d3.scaleLinear([0, ymax], [H - M.b, M.t]).nice();
+    yAxis(svg, y, w);
     const cid = 'clip' + Math.random().toString(36).slice(2, 8);
-    svg.append('clipPath').attr('id', cid).append('rect').attr('x', m.l).attr('y', 0).attr('width', w - m.l - m.r).attr('height', hh);
-    const gl = svg.append('g').attr('clip-path', `url(#${cid})`);
+    const clip = svg.append('clipPath').attr('id', cid);
+    clip.append('rect').attr('x', M.l).attr('y', 0).attr('width', w - M.l - M.r).attr('height', H - M.b + 2);
+    clip.append('rect').attr('x', 0).attr('y', H - M.b + 2).attr('width', w).attr('height', M.b - 2);
+    const gl = el._layer = svg.append('g').attr('clip-path', `url(#${cid})`).append('g');
+    el._ticks = xAxis(gl, all, stepW, opt.weekly);
+    el._guide = gl.append('line').attr('y1', M.t).attr('y2', H - M.b).attr('stroke', '#c9c9c9').attr('stroke-width', 1).attr('visibility', 'hidden');
+    const xc = (i) => (i + 0.5) * stepW;
     if (opt.weekly && avgOn) {
-      const xc = (gi) => startX + (gi - off0) * stepW + x.bandwidth() / 2;
       SERIES.filter((s) => !off.has(s[0])).sort(byZ).forEach((s) => {
         const key = s[0];
         let f = -1, l = -1;
@@ -404,7 +444,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       const key = s[0], col = s[2], isT = key === 'total';
       let f = -1, l = -1;
       all.forEach((r, i) => { if ((+r[key] || 0) > 0) { if (f < 0) f = i; l = i; } });
-      const pts = ext.map((r, i) => [x(r.month) + x.bandwidth() / 2, y(+r[key] || 0), r.month]).filter((p, i) => i + off0 >= f && i + off0 <= l);
+      const pts = all.map((r, i) => [xc(i), y(+r[key] || 0), r.month]).filter((p, i) => i >= f && i <= l);
       const seg = (p) => d3.line().curve(d3.curveMonotoneX)(p.map((q) => [q[0], q[1]]));
       const past = pts.filter((p) => !opt.future || p[2] < opt.future);
       const fut = opt.future ? pts.filter((p) => p[2] >= opt.future) : [];
@@ -414,8 +454,10 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       if (past.length) gl.append('path').attr('d', seg(past)).each(function () { Object.entries(st).forEach(([k, v]) => this.setAttribute(k, v)); });
       if (bridge.length > 1) gl.append('path').attr('d', seg(bridge)).attr('stroke-dasharray', '5 4').each(function () { Object.entries(st).forEach(([k, v]) => this.setAttribute(k, v)); });
     });
-    hover(el, svg, tip, x, m, hh, months, (mo) => {
-      const r = rows.find((q) => q.month === mo);
+    el._tip = tip;
+    el._hi = null;
+    el._content = (r) => {
+      const mo = r.month;
       const fut = opt.future && mo >= opt.future;
       const rowsT = SERIES.filter((s) => !off.has(s[0]) && r[s[0]] > 0).map((s) => line('', `${s[1]} ${fmt(r[s[0]])}${opt.unit}`, s[2] === 'var(--color-fg)' ? 'currentColor' : s[2]));
       if (opt.weekly && !off.has('total') && r.total > 0) {
@@ -427,18 +469,19 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
         rowsT.splice(1, 0, line('t', `${Number(mm.slice(5))}월 평균: ${fmt(avg)}${opt.unit}`));
       }
       return [line('t', (opt.weekly ? `${mo} 주` : mo) + (fut ? ' (예정 포함)' : ''))].concat(rowsT);
-    });
+    };
+    shift(el);
     const lg = document.createElement('div');
     lg.className = 'sd-legend';
     SERIES.forEach((s) => {
-      if (!rows.some((r) => r[s[0]])) return;
+      if (!all.some((r) => r[s[0]])) return;
       const sp = document.createElement('span');
       sp.style.cursor = 'pointer';
       sp.style.opacity = off.has(s[0]) ? 0.35 : 1;
       const sw = document.createElement('i');
       sw.style.background = s[2] === 'var(--color-fg)' ? 'currentColor' : s[2];
       sp.append(sw, document.createTextNode(s[1]));
-      sp.onclick = () => { off.has(s[0]) ? off.delete(s[0]) : off.add(s[0]); lineChart(el, all, opt); };
+      sp.onclick = () => { off.has(s[0]) ? off.delete(s[0]) : off.add(s[0]); redraw(true); };
       lg.append(sp);
     });
     if (opt.weekly) {
@@ -446,14 +489,14 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       ap.style.cursor = 'pointer';
       ap.style.opacity = avgOn ? 1 : 0.35;
       ap.textContent = '▭ 월 평균';
-      ap.onclick = () => { avgOn = !avgOn; lineChart(el, all, opt); };
+      ap.onclick = () => { avgOn = !avgOn; redraw(true); };
       lg.append(ap);
     }
-    if (zoomedIn) {
+    if (Z.len < Z.n) {
       const rs = document.createElement('span');
       rs.style.cursor = 'pointer';
       rs.textContent = '전체 보기';
-      rs.onclick = () => { el._z = null; lineChart(el, all, opt); };
+      rs.onclick = () => { Z.s = 0; Z.len = Z.n; redraw(true); };
       lg.append(rs);
     }
     el.append(lg);
@@ -464,15 +507,22 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   function drawCharts() {
     if (mode === 's') return; // 요약 화면에서는 그래프가 숨겨져 있어 너비를 잴 수 없다. 월별·주별로 돌아오면 그린다.
     const hc = $('chart_headcount'), hr = $('chart_hours');
+    let a, b, oa, ob;
     if (mode === 'w') {
       const past = weekRows(DATA.headcount.weekly, [], false);
       const fut = DATA.headcount.futureWeekly.map((r) => Object.assign({}, r, { month: r.week }));
-      lineChart(hc, past.concat(fut), { unit: '명', weekly: true, initial: 52, future: nextWeek() });
-      lineChart(hr, weekRows(DATA.hours.weekly, [], true), { unit: '시간', future: curWeek(), weekly: true, initial: 52 });
+      a = past.concat(fut); oa = { unit: '명', weekly: true, future: nextWeek() };
+      b = weekRows(DATA.hours.weekly, [], true); ob = { unit: '시간', weekly: true, future: curWeek() };
     } else {
-      lineChart(hc, DATA.headcount.monthly.concat(DATA.headcount.futureMonthly), { unit: '명', future: nextMonth() });
-      lineChart(hr, DATA.hours.monthly, { unit: '시간', future: cur() });
+      a = DATA.headcount.monthly.concat(DATA.headcount.futureMonthly); oa = { unit: '명', future: nextMonth() };
+      b = DATA.hours.monthly; ob = { unit: '시간', future: cur() };
     }
+    // 두 자료 모두 2023-05부터 시작하므로 같은 순번이 같은 달(주)이다. 길이는 긴 쪽에 맞춘다.
+    const n = Math.max(a.length, b.length);
+    if (!Z || Z.n !== n) { const len = mode === 'w' ? Math.min(52, n) : n; Z = { n, len, s: n - len }; }
+    lineChart(hc, a, oa);
+    lineChart(hr, b, ob);
+    showHover();
   }
   function drawAll() { drawTiles(); drawTable(); drawCharts(); }
 
@@ -481,7 +531,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       mode = bt.dataset.mode;
       document.querySelector('.sd').dataset.view = mode;
       document.querySelectorAll('.sd-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === bt)));
-      document.querySelectorAll('.sd-chart').forEach((c) => { c._z = null; });
+      Z = null; hov = null;
       if (DATA) drawCharts();
     });
   });
