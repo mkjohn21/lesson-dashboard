@@ -543,27 +543,43 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (DATA) drawCharts(); }, 150); });
 
   const status = document.getElementById('status');
+  // 이 기기에 저장해 둔 지난 화면을 먼저 그리고, 최신 데이터가 오면 바꾼다. 저장소가 막힌 환경에서는 그냥 기다린다.
+  const SAVED = 'sd-data-v1';
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(SAVED)); } catch (e) { return null; } },
+    set(d) { try { localStorage.setItem(SAVED, JSON.stringify(d)); } catch (e) {} },
+    clear() { try { localStorage.removeItem(SAVED); } catch (e) {} },
+  };
+  const when = (d) => new Date(d.updatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hourCycle: 'h23' });
   async function loadData(refresh) {
-    status.textContent = '불러오는 중…';
+    status.textContent = DATA ? '마지막 갱신 ' + when(DATA) + ' · 최신 데이터를 불러오는 중…' : '불러오는 중…';
     status.classList.remove('sd-err');
+    let again = false;
     try {
       const kk = new URLSearchParams(location.search).get('key');
       const qs = [refresh ? 'refresh=1' : '', kk ? 'key=' + encodeURIComponent(kk) : ''].filter(Boolean).join('&');
       const r = await fetch('/api/data' + (qs ? '?' + qs : ''), { cache: 'no-store' });
+      if (r.status === 401) store.clear();
       if (!r.ok) throw new Error((await r.text()).slice(0, 200) || r.status);
       DATA = await r.json();
+      store.set(DATA);
       drawAll();
-      const t = new Date(DATA.updatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hourCycle: 'h23' });
-      status.textContent = '마지막 갱신 ' + t + (DATA.stale ? ' (노션 조회 실패, 이전 데이터)' : DATA.refreshing ? ' (최신 데이터를 읽는 중, 잠시 뒤 새로고침)' : '') + ' · ';
+      again = DATA.refreshing && !refresh; // 서버도 지난 값을 준 경우: 이어서 최신 값을 받는다
+      status.textContent = '마지막 갱신 ' + when(DATA) + (DATA.stale ? ' (노션 조회 실패, 이전 데이터)' : '') + ' · ';
       if (DATA.stale) status.classList.add('sd-err');
-      const a = document.createElement('a');
-      a.href = '#'; a.textContent = '새로고침';
-      a.onclick = (e) => { e.preventDefault(); loadData(true); };
-      status.append(a);
     } catch (e) {
-      status.textContent = '불러오지 못했습니다: ' + e.message;
+      status.textContent = '불러오지 못했습니다' + (DATA ? '(이전 데이터 표시 중)' : '') + ': ' + e.message + ' · ';
       status.classList.add('sd-err');
     }
+    const a = document.createElement('a');
+    a.href = '#'; a.textContent = '새로고침';
+    a.onclick = (e) => { e.preventDefault(); loadData(true); };
+    status.append(a);
+    if (again) loadData(true);
+  }
+  const saved = store.get();
+  if (saved) {
+    try { DATA = saved; drawAll(); } catch (e) { DATA = null; store.clear(); } // 형식이 달라졌으면 버린다
   }
   loadData(false);
 })();

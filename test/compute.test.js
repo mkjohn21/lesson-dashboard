@@ -33,4 +33,11 @@ const pay = r.pay.find((x) => x.academy === '전체');
 assert.deepStrictEqual([pay.pages, pay.week_hours, pay.month_hours], [2, 2.5, 10]); // p1,p2만
 assert.strictEqual(r.curWeek, '2026-10-26');
 assert.ok(r.headcount.futureWeekly.every((x) => x.week > r.curWeek));
+// 이름 순서: 모든 기수의 수강개월 합이 긴 순, 같으면 가나다순
+const T = (student, name, start, end = null, academy = '위뮤직') => ({ student, name, academy, start, end });
+const ord = compute({ lessons: [], pays: [], tenures: [
+  T('1', '하나', '2026-10-01'), T('2', '가을', '2026-10-01'), T('3', '나래', '2026-08-01'),
+  T('4', '다온', '2026-10-20'), T('4', '다온', '2026-01-01', '2026-06-01', '제이톤'), // 다른 학원의 지난 기수까지 합산
+] }, now);
+assert.deepStrictEqual(ord.now.find((x) => x.academy === '위뮤직').names, ['다온', '나래', '가을', '하나']);
 console.log('compute tests passed');
