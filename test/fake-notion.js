@@ -11,7 +11,7 @@ for (let i = 0; i < 40; i++) {
   const st = new Date(Date.UTC(2024, 0, 1) + Math.floor(rnd() * 600) * 864e5);
   const open = i % 3 === 0;
   const en = open ? null : new Date(st.getTime() + (60 + Math.floor(rnd() * 300)) * 864e5);
-  tenures.push({ id: `t${i}`, properties: { 학생: { relation: [{ id: s }] }, 학원: { select: { name: a } }, 시작일: D(st.toISOString().slice(0, 10)), 종료일: en ? D(en.toISOString().slice(0, 10)) : { date: null } } });
+  tenures.push({ id: `t${i}`, properties: { '기수 이름': { type: 'title', title: [{ plain_text: `학생${i}${i % 5 ? '' : ' 2기'}` }] }, 학생: { relation: [{ id: s }] }, 학원: { select: { name: a } }, 시작일: D(st.toISOString().slice(0, 10)), 종료일: en ? D(en.toISOString().slice(0, 10)) : { date: null } } });
   pays.push({ id: `p${i}`, properties: { '학생 이름': { relation: [{ id: s }] }, '학원 이름': { select: { name: a } }, '1회 시간': { number: 1 + (i % 3) * 0.5 }, '급여 적용상태': { status: { name: open ? '진행 중' : '종료' } } } });
   const end = en || new Date(Date.UTC(2026, 11, 20));
   for (let d = new Date(st); d <= end; d = new Date(d.getTime() + 7 * 864e5)) {

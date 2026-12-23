@@ -3,7 +3,7 @@ const assert = require('assert');
 const { compute } = require('../lib/compute');
 const now = Date.parse('2026-10-31T05:00:00Z'); // KST 10-31 (토)
 const tenures = [
-  { student: 'a', academy: '아베크 강남', start: '2026-10-01', end: null },
+  { student: 'a', name: '가나', academy: '아베크 강남', start: '2026-10-01', end: null },
   { student: 'a', academy: '개인레슨', start: '2026-09-01', end: '2026-09-30' },
   { student: 'b', academy: '아베크 강남', start: '2026-08-01', end: '2026-10-05' },
 ];
@@ -27,6 +27,8 @@ assert.strictEqual(r.thismonth.hours, 4);
 const nov = r.headcount.futureMonthly.find((x) => x.month === '2026-11');
 assert.strictEqual(nov.total, 2);
 assert.strictEqual(r.now.find((x) => x.academy === '전체').students, 1);
+assert.deepStrictEqual(r.now.find((x) => x.academy === '아베크 강남').names, ['가나']); // 종료된 b는 빠진다
+assert.strictEqual(r.now.find((x) => x.academy === '전체').names, undefined);
 const pay = r.pay.find((x) => x.academy === '전체');
 assert.deepStrictEqual([pay.pages, pay.week_hours, pay.month_hours], [2, 2.5, 10]); // p1,p2만
 assert.strictEqual(r.curWeek, '2026-10-26');
