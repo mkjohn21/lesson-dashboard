@@ -39,9 +39,9 @@ function refresh() {
   }
   return inflight;
 }
-// 서버가 막 켜져 메모리가 비었으면 저장해 둔 지난 결과를 먼저 쓴다. 한 번만 읽는다.
-let restored = null;
-const restore = () => (restored = restored || snapshot.read().then((s) => { if (s && !cache) cache = s; }));
+// 서버가 막 켜져 메모리가 비었으면 저장해 둔 지난 결과를 먼저 쓴다. 동시 요청은 하나로 합치고, 실패하면 다음 요청 때 다시 읽는다.
+let restoring = null;
+const restore = () => (restoring = restoring || snapshot.read().then((s) => { if (s && !cache) cache = s; }).finally(() => { restoring = null; }));
 async function getData(force) {
   if (!cache && !force) await restore();
   if (cache && !force) {
@@ -114,6 +114,5 @@ http
   })
   .listen(PORT, () => {
     console.log(`listening on ${PORT}`);
-    restore(); // 저장해 둔 지난 결과를 먼저 불러오고
-    refresh().catch((e) => console.error('warm-up failed:', e.message)); // 동시에 노션에서 최신 데이터를 읽는다
+    // 켜질 때 미리 읽지 않는다. Cloud Run은 요청을 처리하는 동안에만 CPU를 주므로, 요청 밖에서 시작한 읽기는 멈추거나 시간 초과가 난다.
   });
