@@ -213,13 +213,13 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       ya.append('text').attr('x', M.l - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(fmt(t));
     });
   }
-  function xAxis(layer, all, stepW, weekly) { // 날짜 글자와 그 위치를 돌려준다
+  function xAxis(layer, all, stepW, weekly, near) { // 날짜 글자와 그 위치를 돌려준다
     const min = (weekly ? 52 : 44) / stepW;
     const step = (weekly ? [1, 2, 4, 8, 13, 26, 52] : [1, 2, 3, 4, 6, 12]).find((k) => k >= min) || Math.ceil(min);
     const xa = layer.append('g').attr('class', 'sd-axis');
     const out = [];
     all.forEach((r, i) => {
-      if (i % step) return;
+      if (i % step || !near(i)) return;
       const x = (i + 0.5) * stepW;
       out.push({ x, o: 1, node: xa.append('text').attr('x', x).attr('y', H - 8).attr('text-anchor', 'middle').text(lbl(r.month)).node() });
     });
@@ -265,13 +265,15 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     raf = requestAnimationFrame(() => {
       raf = 0;
       if (Z) {
-        if (full) charts().forEach((el) => lineChart(el, el._ctx.all, el._ctx.opt));
+        if (full || charts().some(outside)) charts().forEach((el) => lineChart(el, el._ctx.all, el._ctx.opt));
         else charts().forEach(shift);
         showHover();
       }
       full = false;
     });
   }
+  // 보이는 구간의 양옆으로 한 화면씩만 더 그려 두고(확대가 느려지지 않게), 그 밖으로 나가면 새로 그린다.
+  const outside = (el) => (Z.s < el._from && el._from > 0) || (Z.s + Z.len > el._to && el._to < Z.n);
   function shift(el) {
     const dx = M.l - Z.s * stepOf(el);
     el._layer.attr('transform', `translate(${dx},0)`);
@@ -406,6 +408,8 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     const w = el._w = Math.max(300, el.clientWidth);
     const { svg, tip } = frame(el, w, H);
     const stepW = stepOf(el);
+    el._from = Math.floor(Z.s - Z.len); el._to = Math.ceil(Z.s + 2 * Z.len);
+    const near = (i) => i >= el._from - 2 && i <= el._to + 2;
     // 세로 눈금은 전체 기간의 최댓값으로 고정해, 옆으로 움직여도 높이가 출렁이지 않게 한다.
     const ymax = d3.max(all, (r) => d3.max(SERIES.filter((s) => !off.has(s[0])), (s) => +r[s[0]] || 0)) || 1;
     const y = d3.scaleLinear([0, ymax], [H - M.b, M.t]).nice();
@@ -415,7 +419,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     clip.append('rect').attr('x', M.l).attr('y', 0).attr('width', w - M.l - M.r).attr('height', H - M.b + 2);
     clip.append('rect').attr('x', 0).attr('y', H - M.b + 2).attr('width', w).attr('height', M.b - 2);
     const gl = el._layer = svg.append('g').attr('clip-path', `url(#${cid})`).append('g');
-    el._ticks = xAxis(gl, all, stepW, opt.weekly);
+    el._ticks = xAxis(gl, all, stepW, opt.weekly, near);
     el._guide = gl.append('line').attr('y1', M.t).attr('y2', H - M.b).attr('stroke', '#c9c9c9').attr('stroke-width', 1).attr('visibility', 'hidden');
     const xc = (i) => (i + 0.5) * stepW;
     if (opt.weekly && avgOn) {
@@ -436,7 +440,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
         const first = groups[0], last = groups[groups.length - 1];
         pts.unshift([xc(first.a) - stepW / 2, y(first.sum / first.n)]);
         pts.push([xc(last.b) + stepW / 2, y(last.sum / last.n)]);
-        const d = d3.line().curve(d3.curveMonotoneX)(pts);
+        const d = d3.line().curve(d3.curveMonotoneX)(pts.filter((q) => near(q[0] / stepW + (q[0] < Z.s * stepW ? 6 : -6))));
         gl.append('path').attr('d', d).attr('fill', 'none').attr('stroke', s[2]).attr('stroke-width', s[0] === 'total' ? 2.4 : 1.5).attr('stroke-opacity', 0.95).attr('stroke-linejoin', 'round');
       });
     }
@@ -444,7 +448,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       const key = s[0], col = s[2], isT = key === 'total';
       let f = -1, l = -1;
       all.forEach((r, i) => { if ((+r[key] || 0) > 0) { if (f < 0) f = i; l = i; } });
-      const pts = all.map((r, i) => [xc(i), y(+r[key] || 0), r.month]).filter((p, i) => i >= f && i <= l);
+      const pts = all.map((r, i) => [xc(i), y(+r[key] || 0), r.month]).filter((p, i) => i >= f && i <= l && near(i));
       const seg = (p) => d3.line().curve(d3.curveMonotoneX)(p.map((q) => [q[0], q[1]]));
       const past = pts.filter((p) => !opt.future || p[2] < opt.future);
       const fut = opt.future ? pts.filter((p) => p[2] >= opt.future) : [];
