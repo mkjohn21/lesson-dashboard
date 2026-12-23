@@ -70,10 +70,13 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 @media (max-width: 560px) {
   .sd-tiles { grid-template-columns: 1fr; }
   .sd table, .sd thead, .sd tbody { display: block; }
-  .sd tr { display: grid; grid-template-columns: 1fr 3rem 4.5rem 4.5rem; border-bottom: 1px solid var(--color-border-line); padding: 6px 0; }
+  .sd tr { display: grid; grid-template-columns: 1fr 3rem 4.5rem 4.5rem; border-bottom: 1px solid var(--color-border-line); padding: 14px 0; }
+  .sd thead tr { padding: 14px 0 8px; }
+  .sd tbody tr:last-child { border-bottom: 0; }
   .sd th, .sd td { border: 0; padding: 0 4px; }
   .sd th.sd-names, .sd td.sd-names:empty { display: none; }
-  .sd td.sd-names { order: 1; grid-column: 1 / -1; width: auto; padding: 3px 4px 0 20px; }
+  .sd td.sd-names { order: 1; grid-column: 1 / -1; width: auto; padding: 10px 4px 0 20px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 4px; }
+  .sd-names span { margin: 0; white-space: nowrap; }
 }
 </style>
 </head><body>
@@ -181,6 +184,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       // 수강생 이름: 넓은 화면은 둘째 열, 좁은 화면은 CSS로 학원 이름 아래 줄
       const nm = document.createElement('td');
       nm.className = 'sd-names';
+      if (col) nm.style.color = `color-mix(in srgb, ${col} 50%, #4a4a4a)`; // 학원 색의 채도를 낮춰 흰 바탕에서도 읽히게
       (r.names || []).forEach((t) => { const s = document.createElement('span'); s.textContent = t; nm.append(s); });
       tr.children[0].after(nm);
       if (r.academy === '전체') tr.style.fontWeight = '600';
