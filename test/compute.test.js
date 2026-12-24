@@ -13,9 +13,9 @@ const lessons = [
   L('a', '2026-11-07', 1), L('b', '2026-11-08', 1.5), L('a', '2026-10-31T00:00:00'.slice(0, 10), 1),
 ];
 const pays = [
-  { id: 'p1', students: ['a'], academy: '아베크 강남', weekHours: 1.5, status: '진행 중' },
-  { id: 'p2', students: ['a'], academy: '개인레슨', weekHours: 1, status: '진행 중' },
-  { id: 'p3', students: ['b'], academy: '아베크 강남', weekHours: 2, status: '진행 중' }, // b는 열린 기수 없음
+  { id: 'p1', academy: '아베크 강남' },
+  { id: 'p2', academy: '개인레슨' },
+  { id: 'p3', academy: '아베크 강남' }, // b는 열린 기수 없음
 ];
 const r = compute({ tenures, lessons, pays }, now);
 const oct = r.headcount.monthly.find((x) => x.month === '2026-10');
@@ -27,17 +27,11 @@ assert.strictEqual(r.thismonth.hours, 4);
 const nov = r.headcount.futureMonthly.find((x) => x.month === '2026-11');
 assert.strictEqual(nov.total, 2);
 assert.strictEqual(r.now.find((x) => x.academy === '전체').students, 1);
-assert.deepStrictEqual(r.now.find((x) => x.academy === '아베크 강남').names, ['가나']); // 종료된 b는 빠진다
-assert.strictEqual(r.now.find((x) => x.academy === '전체').names, undefined);
-const pay = r.pay.find((x) => x.academy === '전체');
-assert.deepStrictEqual([pay.pages, pay.week_hours, pay.month_hours], [2, 2.5, 10]); // p1,p2만
+// 명단 재료: 종료된 기수까지 모두, 학생은 노션 ID 대신 번호로(같은 학생은 같은 번호)
+assert.deepStrictEqual(r.roster.map((t) => [t.s, t.key, t.start, t.end]), [
+  [0, 'gangnam', '2026-10-01', null], [0, 'personal', '2026-09-01', '2026-09-30'], [1, 'gangnam', '2026-08-01', '2026-10-05'],
+]);
+assert.strictEqual(r.today, '2026-10-31');
 assert.strictEqual(r.curWeek, '2026-10-26');
 assert.ok(r.headcount.futureWeekly.every((x) => x.week > r.curWeek));
-// 이름 순서: 모든 기수의 수강개월 합이 긴 순, 같으면 가나다순
-const T = (student, name, start, end = null, academy = '위뮤직') => ({ student, name, academy, start, end });
-const ord = compute({ lessons: [], pays: [], tenures: [
-  T('1', '하나', '2026-10-01'), T('2', '가을', '2026-10-01'), T('3', '나래', '2026-08-01'),
-  T('4', '다온', '2026-10-20'), T('4', '다온', '2026-01-01', '2026-06-01', '제이톤'), // 다른 학원의 지난 기수까지 합산
-] }, now);
-assert.deepStrictEqual(ord.now.find((x) => x.academy === '위뮤직').names, ['다온', '나래', '가을', '하나']);
 console.log('compute tests passed');

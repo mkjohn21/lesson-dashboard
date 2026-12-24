@@ -64,13 +64,27 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 .sd[data-view="s"] > .sd-card, .sd:not([data-view="s"]) > .sd-tiles, .sd:not([data-view="s"]) > .sd-grid { display: none; }
 .sd td { vertical-align: top; }
 .sd th:first-child, .sd td:first-child, .sd th:nth-child(n+3), .sd td:nth-child(n+3) { white-space: nowrap; }
-.sd th.sd-names, .sd td.sd-names { text-align: left; width: 60%; padding-left: 20px; }
+.sd th.sd-names, .sd td.sd-names { text-align: left; width: 80%; padding-left: 20px; }
+.sd-none td { color: #b3b3b3; }
+.sd-none .sd-dot { opacity: .35; }
+.sd-grid > .sd-card { position: relative; }
+.sd-when { position: absolute; top: calc(var(--cds-gap-md) + 2px); right: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sd-when button { font: inherit; color: inherit; background: none; border: 0; padding: 0 0 0 8px; text-decoration: underline; cursor: pointer; }
+.sd-weeks { position: relative; margin: 10px 0 6px; height: 36px; border-radius: var(--cds-radius); background: var(--color-soft); overflow: hidden; }
+.sd-weeks::before { content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 76px; transform: translateX(-50%); border-radius: 6px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.sd-strip { position: relative; display: flex; height: 100%; padding-inline: calc(50% - 38px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.sd-strip::-webkit-scrollbar { display: none; }
+.sd-strip:focus { outline: none; }
+.sd-weeks:has(.sd-strip:focus-visible) { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.sd-strip.drag { cursor: grabbing; scroll-snap-type: none; }
+.sd-strip span { flex: 0 0 76px; display: grid; place-items: center; scroll-snap-align: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.sd-strip span.on { color: var(--color-fg); font-weight: 600; }
 .sd td.sd-names { color: var(--color-fg-muted); }
 .sd-names span { display: inline-block; margin-right: 12px; }
 @media (max-width: 560px) {
   .sd-tiles { grid-template-columns: 1fr; }
   .sd table, .sd thead, .sd tbody { display: block; }
-  .sd tr { display: grid; grid-template-columns: 1fr 3rem 4.5rem 4.5rem; border-bottom: 1px solid var(--color-border-line); padding: 14px 0; }
+  .sd tr { display: grid; grid-template-columns: 1fr 3rem; border-bottom: 1px solid var(--color-border-line); padding: 14px 0; }
   .sd thead tr { padding: 14px 0 8px; }
   .sd tbody tr:last-child { border-bottom: 0; }
   .sd th, .sd td { border: 0; padding: 0 4px; }
@@ -107,9 +121,11 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   <div class="sd-grid">
     <div class="sd-card">
       <details class="sd-sec"><summary><h2>학원별 진행 중 인원</h2></summary>
-      <p class="sd-note">인원은 종료일이 비어 있는 기수 기준입니다. 시간은 그 학생들에 연결된 '진행 중' 급여정보를 기준으로, 주 시간은 주당시간의 합, 월 시간은 4주로 계산합니다.</p></details>
-      <table data-source="now" data-row-key="academy">
-        <thead><tr><th data-field="academy">학원</th><th class="sd-names">수강생</th><th data-field="students">인원</th><th>주 시간</th><th>월 시간</th></tr></thead>
+      <p class="sd-note">수강 기수의 시작일과 종료일을 기준으로, 고른 주에 하루라도 수강한 학생을 보여 줍니다. 이름은 그때까지의 수강기간 합이 긴 순서입니다. 날짜 줄을 좌우로 움직여 주를 고르며, 다음 주부터는 종료일이 비어 있으면 계속 수강하는 것으로 봅니다.</p></details>
+      <div class="sd-when"><span data-draw="wk_label"></span><button type="button" data-draw="wk_now" hidden>이번 주로</button></div>
+      <div class="sd-weeks"><div class="sd-strip" data-draw="wk_strip" tabindex="0" role="slider" aria-label="명단을 볼 주"></div></div>
+      <table>
+        <thead><tr><th>학원</th><th class="sd-names">수강생</th><th>인원</th></tr></thead>
         <tbody data-draw="tbl_now"></tbody>
       </table>
     </div>
@@ -171,26 +187,112 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
     });
   });
-  function drawTable() {
-    const tb = $('tbl_now');
-    tb.replaceChildren();
-    const pg = DATA.pay;
-    const rank = (n) => (n === '전체' ? -1 : ACAD.findIndex((x) => x[1] === n));
-    [...DATA.now].sort((x, y) => rank(x.academy) - rank(y.academy)).forEach((r) => {
-      const col = (ACAD.find((x) => x[1] === r.academy) || [])[2];
-      const p = pg.find((x) => x.academy === r.academy);
-      const tr = document.createElement('tr');
-      [r.academy, fmt(r.students), p ? fmt(p.week_hours) : '–', p ? fmt(p.month_hours) : '–'].forEach((t, i) => { const td = document.createElement('td'); if (i === 0 && col) { const d = document.createElement('i'); d.className = 'sd-dot'; d.style.background = col; td.append(d); } td.append(document.createTextNode(t)); if (i) td.style.textAlign = 'right'; tr.append(td); });
-      // 수강생 이름: 넓은 화면은 둘째 열, 좁은 화면은 CSS로 학원 이름 아래 줄
-      const nm = document.createElement('td');
-      nm.className = 'sd-names';
-      if (col) nm.style.color = `color-mix(in srgb, ${col} 50%, #4a4a4a)`; // 학원 색의 채도를 낮춰 흰 바탕에서도 읽히게
-      (r.names || []).forEach((t) => { const s = document.createElement('span'); s.textContent = t; nm.append(s); });
-      tr.children[0].after(nm);
-      if (r.academy === '전체') tr.style.fontWeight = '600';
-      tb.append(tr);
+  // ---- 요약: 고른 주의 학원별 명단
+  const DAY = 864e5;
+  const plus = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
+  let week = null; // 고른 주의 월요일, null이면 이번 주
+  let weeks = [];
+  function rosterAt(mon) {
+    const sun = plus(mon, 6);
+    const asOf = mon === DATA.curWeek ? DATA.today : sun; // 이번 주는 오늘까지, 나머지는 그 주 일요일까지의 수강기간
+    const months = new Map(); // 학생별 모든 기수의 수강개월 합(노션 '수강개월'과 같은 식, 0.01개월 단위 정수)
+    DATA.roster.forEach((t) => {
+      const days = Math.max(0, (Date.parse(t.end && t.end < asOf ? t.end : asOf) - Date.parse(t.start)) / DAY);
+      months.set(t.s, (months.get(t.s) || 0) + Math.round((days / 365) * 1200));
     });
+    const rows = DATA.roster.filter((t) => t.start <= sun && (!t.end || t.end >= mon))
+      .sort((a, b) => months.get(b.s) - months.get(a.s) || a.name.localeCompare(b.name, 'ko'));
+    const by = {};
+    ACAD.forEach(([k]) => { const seen = new Set(); by[k] = rows.filter((t) => t.key === k && !seen.has(t.s) && seen.add(t.s)).map((t) => t.name); });
+    return { total: new Set(rows.map((t) => t.s)).size, by };
   }
+  function drawTable() {
+    const mon = week || DATA.curWeek;
+    const { total, by } = rosterAt(mon);
+    const row = (label, names, count, col) => {
+      const tr = document.createElement('tr');
+      const [a, nm, c] = [0, 1, 2].map(() => tr.appendChild(document.createElement('td')));
+      if (col) { const d = document.createElement('i'); d.className = 'sd-dot'; d.style.background = col; a.append(d); }
+      a.append(label);
+      nm.className = 'sd-names'; // 넓은 화면은 둘째 열, 좁은 화면은 CSS로 학원 이름 아래 줄
+      if (col) nm.style.color = `color-mix(in srgb, ${col} 50%, #4a4a4a)`; // 학원 색의 채도를 낮춰 흰 바탕에서도 읽히게
+      names.forEach((t) => { const s = document.createElement('span'); s.textContent = t; nm.append(s); });
+      c.textContent = count;
+      if (!col) tr.style.fontWeight = '600';
+      if (!count) tr.className = 'sd-none';
+      return tr;
+    };
+    $('tbl_now').replaceChildren(row('전체', [], total), ...ACAD.map(([k, name, col]) => row(name, by[k], by[k].length, col)));
+    const text = `${mon.slice(2).replace(/-/g, '.')} ~ ${plus(mon, 6).slice(5).replace('-', '.')}`;
+    const tag = mon === DATA.curWeek ? ' · 이번 주' : mon > DATA.curWeek ? ' · 예정' : '';
+    $('wk_label').textContent = text + tag;
+    $('wk_now').hidden = mon === DATA.curWeek;
+    const strip = $('wk_strip'), i = weeks.indexOf(mon);
+    const on = strip.querySelector('.on');
+    if (on) on.classList.remove('on');
+    if (strip.children[i]) strip.children[i].classList.add('on');
+    strip.setAttribute('aria-valuemin', 0);
+    strip.setAttribute('aria-valuemax', weeks.length - 1);
+    strip.setAttribute('aria-valuenow', i);
+    strip.setAttribute('aria-valuetext', text + tag);
+  }
+
+  // 날짜 줄: 가운데 칸이 고른 주다. 첫 수강이 시작된 주부터 예정 수업이 입력된 마지막 주까지 늘어놓는다.
+  const CELL = 76;
+  const goWeek = (i, smooth) => $('wk_strip').scrollTo({ left: Math.max(0, Math.min(weeks.length - 1, i)) * CELL, behavior: smooth ? 'smooth' : 'instant' });
+  function drawWeeks() {
+    const strip = $('wk_strip');
+    const fut = DATA.headcount.futureWeekly;
+    const last = fut.length ? fut[fut.length - 1].week : DATA.curWeek;
+    const first = DATA.roster.reduce((a, t) => (t.start < a ? t.start : a), DATA.curWeek);
+    const list = [];
+    for (let w = DATA.curWeek; w > plus(first, -7); w = plus(w, -7)) list.unshift(w);
+    for (let w = plus(DATA.curWeek, 7); w <= last; w = plus(w, 7)) list.push(w);
+    weeks = list;
+    if (week && !weeks.includes(week)) week = null;
+    strip.replaceChildren(...weeks.map((w) => { const s = document.createElement('span'); s.textContent = w === DATA.curWeek ? '이번 주' : w.slice(2).replace(/-/g, '.'); return s; }));
+    goWeek(weeks.indexOf(week || DATA.curWeek));
+    drawTable();
+  }
+  (() => {
+    const strip = $('wk_strip');
+    let raf = 0, from = null, moved = false;
+    strip.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const w = weeks[Math.max(0, Math.min(weeks.length - 1, Math.round(strip.scrollLeft / CELL)))];
+        if (!w || !strip.clientWidth || w === (week || DATA.curWeek)) return;
+        week = w === DATA.curWeek ? null : w;
+        drawTable();
+      });
+    }, { passive: true });
+    // 터치와 트랙패드는 브라우저의 스크롤을 그대로 쓰고, 마우스는 끌거나 날짜를 눌러 옮긴다.
+    strip.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'mouse' || ev.button) return; from = { x: ev.clientX, left: strip.scrollLeft }; moved = false; });
+    window.addEventListener('pointermove', (ev) => {
+      if (!from) return;
+      if (Math.abs(ev.clientX - from.x) > 4) { moved = true; strip.classList.add('drag'); }
+      if (moved) strip.scrollLeft = from.left - (ev.clientX - from.x);
+    });
+    const drop = () => {
+      if (!from) return;
+      from = null;
+      if (!moved) return;
+      const i = Math.round(strip.scrollLeft / CELL);
+      strip.classList.remove('drag');
+      goWeek(i, true);
+    };
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    strip.addEventListener('click', (ev) => { const i = [...strip.children].indexOf(ev.target); if (i >= 0 && !moved) goWeek(i, true); moved = false; });
+    strip.addEventListener('keydown', (ev) => {
+      const i = weeks.indexOf(week || DATA.curWeek), to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: weeks.length - 1 }[ev.key];
+      if (to === undefined) return;
+      ev.preventDefault();
+      goWeek(to);
+    });
+    $('wk_now').addEventListener('click', () => goWeek(weeks.indexOf(DATA.curWeek), true));
+  })();
 
   const lbl = (m) => m.slice(2).replace(/-/g, '.');
 
@@ -509,7 +611,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   const nextWeek = () => { const d = new Date(curWeek() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };
 
   function drawCharts() {
-    if (mode === 's') return; // 요약 화면에서는 그래프가 숨겨져 있어 너비를 잴 수 없다. 월별·주별로 돌아오면 그린다.
+    if (mode === 's') { drawWeeks(); return; } // 요약 화면에서는 그래프가 숨겨져 있어 너비를 잴 수 없다. 월별·주별로 돌아오면 그린다.
     const hc = $('chart_headcount'), hr = $('chart_hours');
     let a, b, oa, ob;
     if (mode === 'w') {
@@ -528,14 +630,14 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     lineChart(hr, b, ob);
     showHover();
   }
-  function drawAll() { drawTiles(); drawTable(); drawCharts(); }
+  function drawAll() { drawTiles(); drawCharts(); }
 
   document.querySelectorAll('.sd-seg button').forEach((bt) => {
     bt.addEventListener('click', () => {
       mode = bt.dataset.mode;
       document.querySelector('.sd').dataset.view = mode;
       document.querySelectorAll('.sd-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === bt)));
-      Z = null; hov = null;
+      Z = null; hov = null; week = null;
       if (DATA) drawCharts();
     });
   });
@@ -544,7 +646,8 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 
   const status = document.getElementById('status');
   // 이 기기에 저장해 둔 지난 화면을 먼저 그리고, 최신 데이터가 오면 바꾼다. 저장소가 막힌 환경에서는 그냥 기다린다.
-  const SAVED = 'sd-data-v1';
+  const SAVED = 'sd-data-v2'; // 데이터 형식이 바뀌면 올린다
+  try { localStorage.removeItem('sd-data-v1'); } catch (e) {}
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(SAVED)); } catch (e) { return null; } },
     set(d) { try { localStorage.setItem(SAVED, JSON.stringify(d)); } catch (e) {} },
