@@ -76,6 +76,9 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 .sd-strip::-webkit-scrollbar { display: none; }
 .sd-strip:focus { outline: none; }
 .sd-weeks:has(.sd-strip:focus-visible) { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.sd-roster { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; overscroll-behavior-x: contain; }
+.sd-roster.drag { cursor: grabbing; }
+.sd-strip { touch-action: pan-x pan-y; }
 .sd-strip.drag { cursor: grabbing; scroll-snap-type: none; }
 .sd-strip span { flex: 0 0 60px; scroll-snap-align: center; }
 .sd-strip b { display: grid; place-items: center; height: 100%; font-size: 11px; font-weight: 400; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
@@ -101,7 +104,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     <div class="sd-seg" role="group" aria-label="화면 선택">
       <button type="button" data-mode="m" aria-pressed="true">월별</button>
       <button type="button" data-mode="w" aria-pressed="false">주별</button>
-      <button type="button" data-mode="s" aria-pressed="false">요약</button>
+      <button type="button" data-mode="s" aria-pressed="false">상세</button>
     </div>
     <p class="sd-sub">노션의 수강 기수와 수업기록을 읽어 보여 줍니다.</p>
     <p class="sd-status" id="status">불러오는 중…</p>
@@ -122,13 +125,15 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   <div class="sd-grid">
     <div class="sd-card">
       <details class="sd-sec"><summary><h2>학원별 진행 중 인원</h2></summary>
-      <p class="sd-note">수강 기수의 시작일과 종료일을 기준으로, 고른 주에 하루라도 수강한 학생을 보여 줍니다. 이름은 그때까지의 수강기간 합이 긴 순서입니다. 날짜 줄을 좌우로 움직여 주를 고르며, 다음 주부터는 종료일이 비어 있으면 계속 수강하는 것으로 봅니다.</p></details>
+      <p class="sd-note">수강 기수의 시작일과 종료일을 기준으로, 고른 주에 하루라도 수강한 학생을 보여 줍니다. 이름은 그때까지의 수강기간 합이 긴 순서입니다. 날짜 줄이나 명단을 좌우로 밀어 주를 고르며, 다음 주부터는 종료일이 비어 있으면 계속 수강하는 것으로 봅니다.</p></details>
       <div class="sd-when"><span data-draw="wk_label"></span><button type="button" data-draw="wk_now" hidden>이번 주로</button></div>
+      <div class="sd-roster" data-draw="wk_area">
       <div class="sd-weeks"><div class="sd-pick" data-draw="wk_pick"></div><div class="sd-strip" data-draw="wk_strip" tabindex="0" role="slider" aria-label="명단을 볼 주"></div></div>
       <table>
         <thead><tr><th>학원</th><th class="sd-names">수강생</th><th>인원</th></tr></thead>
         <tbody data-draw="tbl_now"></tbody>
       </table>
+      </div>
     </div>
   </div>
 
@@ -188,7 +193,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
     });
   });
-  // ---- 요약: 고른 주의 학원별 명단
+  // ---- 상세: 고른 주의 학원별 명단
   const DAY = 864e5;
   const plus = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
   let week = null; // 고른 주의 월요일, null이면 이번 주
@@ -254,7 +259,32 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     placed.forEach((b) => { if (!next.includes(b)) b.style.transform = b.style.opacity = ''; });
     placed = next;
   }
-  const goWeek = (i, smooth) => $('wk_strip').scrollTo({ left: Math.max(0, Math.min(weeks.length - 1, i)) * CELL, behavior: smooth ? 'smooth' : 'instant' });
+  const MOVE = 400; // 옮겨 가는 시간(ms). 몇 주를 건너뛰어도 같다.
+  let anim = 0;
+  function stopMove() { cancelAnimationFrame(anim); anim = 0; $('wk_strip').classList.remove('drag'); }
+  function goWeek(i, smooth) {
+    const strip = $('wk_strip'), to = Math.max(0, Math.min(weeks.length - 1, i)) * CELL, from = strip.scrollLeft;
+    stopMove();
+    if (!smooth || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { strip.scrollTo({ left: to, behavior: 'instant' }); return; }
+    strip.classList.add('drag'); // 움직이는 동안 칸 맞춤을 끈다
+    pickWeek(to); // 명단은 도착할 주로 한 번만 바꾼다(지나가는 주마다 깜빡이지 않게)
+    let t0 = 0;
+    const step = (t) => {
+      t0 = t0 || t;
+      const k = Math.min(1, (t - t0) / MOVE);
+      strip.scrollLeft = from + (to - from) * (1 - (1 - k) ** 3);
+      if (k < 1) { anim = requestAnimationFrame(step); return; }
+      stopMove();
+      strip.scrollTo({ left: to, behavior: 'instant' });
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function pickWeek(left) {
+    const w = weeks[Math.max(0, Math.min(weeks.length - 1, Math.round(left / CELL)))];
+    if (!w || w === (week || DATA.curWeek)) return;
+    week = w === DATA.curWeek ? null : w;
+    drawTable();
+  }
   function drawWeeks() {
     const strip = $('wk_strip');
     const fut = DATA.headcount.futureWeekly;
@@ -271,34 +301,51 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     drawTable();
   }
   (() => {
-    const strip = $('wk_strip');
-    let raf = 0, from = null, moved = false;
+    const strip = $('wk_strip'), area = $('wk_area');
+    let raf = 0, from = null, moved = false, idle = 0;
     strip.addEventListener('scroll', () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         if (!strip.clientWidth) return;
         placeWeeks();
-        const w = weeks[Math.max(0, Math.min(weeks.length - 1, Math.round(strip.scrollLeft / CELL)))];
-        if (!w || w === (week || DATA.curWeek)) return;
-        week = w === DATA.curWeek ? null : w;
-        drawTable();
+        if (!anim) pickWeek(strip.scrollLeft);
       });
     }, { passive: true });
-    // 터치와 트랙패드는 브라우저의 스크롤을 그대로 쓰고, 마우스는 끌거나 날짜를 눌러 옮긴다.
-    strip.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'mouse' || ev.button) return; from = { x: ev.clientX, left: strip.scrollLeft }; moved = false; });
-    window.addEventListener('pointermove', (ev) => {
-      if (!from) return;
-      if (Math.abs(ev.clientX - from.x) > 4) { moved = true; strip.classList.add('drag'); }
-      if (moved) strip.scrollLeft = from.left - (ev.clientX - from.x);
+    // 날짜 줄 위의 터치·트랙패드는 브라우저의 스크롤을 그대로 쓴다. 명단 위의 좌우 움직임은 날짜 줄로 넘긴다.
+    strip.addEventListener('touchstart', stopMove, { passive: true });
+    area.addEventListener('wheel', (ev) => {
+      const dx = ev.shiftKey && !ev.deltaX ? ev.deltaY : ev.deltaX;
+      if (ev.ctrlKey || Math.abs(dx) <= (ev.shiftKey ? 0 : Math.abs(ev.deltaY))) return; // 위아래 스크롤은 페이지에 맡긴다
+      if (strip.contains(ev.target)) { if (anim) stopMove(); return; }
+      ev.preventDefault();
+      if (anim) stopMove();
+      strip.classList.add('drag');
+      strip.scrollLeft += dx * (ev.deltaMode === 1 ? 16 : 1);
+      clearTimeout(idle);
+      idle = setTimeout(() => { if (!from) goWeek(Math.round(strip.scrollLeft / CELL), true); }, 120);
+    }, { passive: false });
+    // 마우스는 날짜 줄과 명단 어디서나 끌고, 손가락은 명단에서 끈다.
+    area.addEventListener('pointerdown', (ev) => {
+      moved = false;
+      if (ev.button || !ev.isPrimary || (ev.pointerType !== 'mouse' && strip.contains(ev.target))) return;
+      clearTimeout(idle);
+      from = { id: ev.pointerId, x: ev.clientX, left: strip.scrollLeft, px: ev.clientX, t: ev.timeStamp, v: 0 };
     });
-    const drop = () => {
-      if (!from) return;
-      from = null;
+    window.addEventListener('pointermove', (ev) => {
+      if (!from || ev.pointerId !== from.id) return;
+      if (!moved && Math.abs(ev.clientX - from.x) > 4) { moved = true; stopMove(); from.left = strip.scrollLeft; from.x = ev.clientX; strip.classList.add('drag'); area.classList.add('drag'); }
       if (!moved) return;
-      const i = Math.round(strip.scrollLeft / CELL);
-      strip.classList.remove('drag');
-      goWeek(i, true);
+      const dt = ev.timeStamp - from.t;
+      if (dt > 0) { from.v = 0.6 * from.v + 0.4 * ((from.px - ev.clientX) / dt); from.px = ev.clientX; from.t = ev.timeStamp; }
+      strip.scrollLeft = from.left - (ev.clientX - from.x);
+    });
+    const drop = (ev) => {
+      if (!from || ev.pointerId !== from.id) return;
+      const v = ev.pointerType !== 'mouse' && ev.timeStamp - from.t < 80 ? from.v : 0; // 손가락으로 튕기면 조금 더 간다
+      from = null;
+      area.classList.remove('drag');
+      if (moved) goWeek(Math.round((strip.scrollLeft + v * 200) / CELL), true);
     };
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', drop);
@@ -629,7 +676,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   const nextWeek = () => { const d = new Date(curWeek() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };
 
   function drawCharts() {
-    if (mode === 's') { drawWeeks(); return; } // 요약 화면에서는 그래프가 숨겨져 있어 너비를 잴 수 없다. 월별·주별로 돌아오면 그린다.
+    if (mode === 's') { drawWeeks(); return; } // 상세 화면에서는 그래프가 숨겨져 있어 너비를 잴 수 없다. 월별·주별로 돌아오면 그린다.
     const hc = $('chart_headcount'), hr = $('chart_hours');
     let a, b, oa, ob;
     if (mode === 'w') {
