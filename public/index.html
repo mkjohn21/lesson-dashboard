@@ -64,7 +64,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
 .sd[data-view="s"] > .sd-card, .sd:not([data-view="s"]) > .sd-tiles, .sd:not([data-view="s"]) > .sd-grid { display: none; }
 .sd td { vertical-align: top; }
 .sd th:first-child, .sd td:first-child, .sd th:nth-child(n+3), .sd td:nth-child(n+3) { white-space: nowrap; }
-.sd th.sd-names, .sd td.sd-names { text-align: left; width: 70%; padding-left: 20px; }
+.sd th.sd-names, .sd td.sd-names { text-align: left; width: 60%; padding-left: 20px; }
 .sd-none td { color: #b3b3b3; }
 .sd-none .sd-dot { opacity: .35; }
 .sd-grid > .sd-card { position: relative; }
@@ -88,7 +88,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   .sd-pick { width: 184px; font-size: 14px; }
   .sd-tiles { grid-template-columns: 1fr; }
   .sd table, .sd thead, .sd tbody { display: block; }
-  .sd tr { display: grid; grid-template-columns: 1fr 3rem 4.5rem; border-bottom: 1px solid var(--color-border-line); padding: 14px 0; }
+  .sd tr { display: grid; grid-template-columns: 1fr 2.5rem 4.25rem 4.25rem; border-bottom: 1px solid var(--color-border-line); padding: 14px 0; }
   .sd thead tr { padding: 14px 0 8px; }
   .sd tbody tr:last-child { border-bottom: 0; }
   .sd th, .sd td { border: 0; padding: 0 4px; }
@@ -125,12 +125,12 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
   <div class="sd-grid">
     <div class="sd-card">
       <details class="sd-sec"><summary><h2>학원별 진행 중 인원</h2></summary>
-      <p class="sd-note">수강 기수의 시작일과 종료일을 기준으로, 고른 주에 하루라도 수강한 학생을 보여 줍니다. 이름은 그때까지의 수강기간 합이 긴 순서입니다. 날짜 줄이나 명단을 좌우로 밀어 주를 고르며, 다음 주부터는 종료일이 비어 있으면 계속 수강하는 것으로 봅니다. 주당 시간은 그 무렵의 업무 강도를 보는 근사치입니다. 아베크는 월 합계를 4로, 나머지 학원은 그 달의 주 수(일수÷7)로 나눈 값을 달마다 곡선으로 이어 읽으며, 주별 그래프의 '월 평균'과 같습니다. 앞으로의 값은 입력된 예정 수업까지만 반영합니다.</p></details>
+      <p class="sd-note">수강 기수의 시작일과 종료일을 기준으로, 고른 주에 하루라도 수강한 학생을 보여 줍니다. 이름은 그때까지의 수강기간 합이 긴 순서입니다. 날짜 줄이나 명단을 좌우로 밀어 주를 고르며, 다음 주부터는 종료일이 비어 있으면 계속 수강하는 것으로 봅니다. 주간 시수는 그 무렵 한 주에 수업한 시간(60분이 1)의 근사치로 업무 강도를 보는 값이고, 월간 시수는 주간 시수의 4배입니다. 아베크는 월 합계를 4로, 나머지 학원은 그 달의 주 수(일수÷7)로 나눈 값을 달마다 곡선으로 이어 읽으며, 주별 그래프의 '월 평균'과 같습니다. 앞으로의 값은 입력된 예정 수업까지만 반영합니다.</p></details>
       <div class="sd-when"><span data-draw="wk_label"></span><button type="button" data-draw="wk_now" hidden>이번 주로</button></div>
       <div class="sd-roster" data-draw="wk_area">
       <div class="sd-weeks"><div class="sd-pick" data-draw="wk_pick"></div><div class="sd-strip" data-draw="wk_strip" tabindex="0" role="slider" aria-label="명단을 볼 주"></div></div>
       <table>
-        <thead><tr><th>학원</th><th class="sd-names">수강생</th><th>인원</th><th>주당 시간</th></tr></thead>
+        <thead><tr><th>학원</th><th class="sd-names">수강생</th><th>인원</th><th>주간 시수</th><th>월간 시수</th></tr></thead>
         <tbody data-draw="tbl_now"></tbody>
       </table>
       </div>
@@ -193,7 +193,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
       c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
     });
   });
-  // ---- 주당 시간(업무 강도): 달마다 한 주 분량을 구해 달의 가운데 주에 두고 곡선으로 잇는다.
+  // ---- 주간 시수(업무 강도): 달마다 한 주 분량을 구해 달의 가운데 주에 두고 곡선으로 잇는다.
   // 아베크는 요일마다 한 달에 4번(5주차 휴강)이라 월 합계 ÷ 4, 나머지는 월 합계 × 7 ÷ 그 달의 일수.
   const FOUR = new Set(['gangnam', 'jamsil', 'bundang']);
   let paceOf = null, pace = null;
@@ -262,14 +262,16 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
     const pw = paceRows().find((x) => x.week === mon) || {};
     const row = (label, names, count, col, hours) => {
       const tr = document.createElement('tr');
-      const [a, nm, c, h] = [0, 1, 2, 3].map(() => tr.appendChild(document.createElement('td')));
+      const [a, nm, c, h, mh] = [0, 1, 2, 3, 4].map(() => tr.appendChild(document.createElement('td')));
       if (col) { const d = document.createElement('i'); d.className = 'sd-dot'; d.style.background = col; a.append(d); }
       a.append(label);
       nm.className = 'sd-names'; // 넓은 화면은 둘째 열, 좁은 화면은 CSS로 학원 이름 아래 줄
       if (col) nm.style.color = `color-mix(in srgb, ${col} 50%, #4a4a4a)`; // 학원 색의 채도를 낮춰 흰 바탕에서도 읽히게
       names.forEach((t) => { const s = document.createElement('span'); s.textContent = t; nm.append(s); });
       c.textContent = count;
-      h.textContent = hours ? hours.toFixed(1) : '0'; // 소수점 자리를 맞춘다
+      const wh = Math.round((hours || 0) * 10) / 10; // 월간은 보이는 주간 값의 4배가 되도록 먼저 반올림한다
+      h.textContent = wh ? wh.toFixed(1) : '0'; // 소수점 자리를 맞춘다
+      mh.textContent = wh ? (wh * 4).toFixed(1) : '0';
       if (!col) tr.style.fontWeight = '600';
       if (!count) tr.className = 'sd-none';
       return tr;
@@ -642,7 +644,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
         all.forEach((r, i) => { if ((+r[key] || 0) > 0) { if (f < 0) f = i; l = i; } });
         if (f < 0) return;
         const draw = (pts) => gl.append('path').attr('d', d3.line().curve(d3.curveMonotoneX)(pts)).attr('fill', 'none').attr('stroke', s[2]).attr('stroke-width', s[0] === 'total' ? 2.4 : 1.5).attr('stroke-opacity', 0.95).attr('stroke-linejoin', 'round');
-        if (opt.pace) { // 수업 시간은 상세 화면의 '주당 시간'과 같은 값을 그린다
+        if (opt.pace) { // 수업 시간은 상세 화면의 '주간 시수'과 같은 값을 그린다
           draw(opt.pace.map((r, i) => [xc(i), y(r[key])]).filter((q, i) => i >= f && i <= l && near(i)));
           return;
         }
@@ -688,7 +690,7 @@ header .sd-sub, header .sd-status, header .sd-seg { margin: 0; }
         const ws = all.filter((q, i) => i >= f && i <= l && q.month.slice(0, 7) === mm);
         const avg = ws.reduce((a, q) => a + (+q.total || 0), 0) / Math.max(1, ws.length);
         const pw = opt.pace && opt.pace.find((q) => q.week === mo);
-        rowsT.splice(1, 0, line('t', pw ? `주당 시간: ${fmt(pw.total)}${opt.unit}` : `${Number(mm.slice(5))}월 평균: ${fmt(avg)}${opt.unit}`));
+        rowsT.splice(1, 0, line('t', pw ? `주간 시수: ${fmt(pw.total)}${opt.unit}` : `${Number(mm.slice(5))}월 평균: ${fmt(avg)}${opt.unit}`));
       }
       return [line('t', (opt.weekly ? `${mo} 주` : mo) + (fut ? ' (예정 포함)' : ''))].concat(rowsT);
     };
